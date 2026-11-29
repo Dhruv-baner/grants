@@ -45,6 +45,25 @@ export function extractText(html: string): string {
   const body = $("body").text().replace(/\s+/g, " ").trim().slice(0, PER_PAGE);
   return scrub([title, brand && brand !== title ? brand : "", desc, org, body, footer && `Footer: ${footer}`].filter(Boolean).join(" | "));
 }
+export interface LinkInfo { url: string; text: string; cat: number; pdf: boolean; }
+const SKIP = /contact|kontakt|privacy|cookie|legal|disclaimer|terms|voorwaarden|impressum|agb|datenschutz|login|account|cart|winkelwagen|shop|search|zoeken|sitemap/i;
+/** Every same-site link on a page that could say something about the company, with its anchor text, best categories first. Contact, legal and login pages are left out. */
+export function listLinks(html: string, baseUrl: string, max = 60): LinkInfo[] {
+  const $ = cheerio.load(html); const bare = (h: string) => h.replace(/^www\./, ""); const host = bare(new URL(baseUrl).host); const seen = new Set<string>([baseUrl]); const out: LinkInfo[] = [];
+  $("a[href]").each((_, a) => {
+    try { const href = $(a).attr("href")!; if (/^(mailto|tel|javascript):/i.test(href)) return; const u = new URL(href, baseUrl); u.hash = ""; const s = u.toString(); const text = $(a).text().replace(/\s+/g, " ").trim().slice(0, 80);
+      if (bare(u.host) !== host || seen.has(s) || SKIP.test(u.pathname) || SKIP.test(text)) return; seen.add(s);
+      out.push({ url: s, text, cat: CATS.findIndex((re) => re.test(u.pathname + " " + text)), pdf: /\.pdf$/i.test(u.pathname) }); } catch { /* bad href */ }
+  });
+  const order = (l: LinkInfo) => (l.cat >= 0 ? l.cat : l.pdf ? CATS.length : CATS.length + 1);
+  return out.map((l, i) => ({ l, i })).sort((a, b) => order(a.l) - order(b.l) || a.i - b.i).map((x) => x.l).slice(0, max);
+}
+/** The next pages to read: one of each kind first, then the rest in order, skipping what was already read. */
+export function rankLinks(links: LinkInfo[], n: number, skip: Set<string> = new Set()): LinkInfo[] {
+  const left = links.filter((l) => !skip.has(l.url)); const out: LinkInfo[] = [];
+  for (let c = 0; c < CATS.length && out.length < n; c++) { const hit = left.find((l) => l.cat === c && !out.includes(l)); if (hit) out.push(hit); }
+  for (const l of left) { if (out.length >= n) break; if (!out.includes(l)) out.push(l); } return out;
+}
 export function pickLinks(html: string, baseUrl: string, limit = 2): string[] {
   const $ = cheerio.load(html); const host = new URL(baseUrl).host; const seen = new Set<string>(); const cands: { s: string; cat: number }[] = [];
   $("a[href]").each((_, a) => {
