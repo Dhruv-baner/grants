@@ -2,10 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { companyToText } from "@/lib/assistant/company";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BriefView from "@/components/BriefView";
 import ClientReport from "@/components/ClientReport";
 import DotField from "@/components/DotField";
+import Overview from "@/components/Overview";
+import ResearchPanel, { type ResearchState } from "@/components/ResearchPanel";
+import { readNdjson } from "@/lib/streamNdjson";
+import { STAGE_LABEL } from "@/lib/agent/failure";
 import SchemeDetail from "@/components/SchemeDetail";
 import { AidPanel, TimelinePanel, WhatIfPanel } from "@/components/ScreenPanels";
 import Tabs from "@/components/Tabs";
@@ -42,7 +46,7 @@ export default function Screen() {
   const router = useRouter();
   const [sel, setSel] = useState(""); const [f, setF] = useState<Form>(BLANK); const [project, setProject] = useState<Project>(NO_PROJECT); const [pjText, setPjText] = useState(""); const [src, setSrc] = useState<Partial<Record<FKey, Src>>>({});
   const [status, setStatus] = useState<Status | null>(null); const [url, setUrl] = useState(""); const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"" | "profile" | "document" | "prose">(""); const [err, setErr] = useState(""); const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState<"" | "profile" | "document" | "prose">(""); const [err, setErr] = useState(""); const [info, setInfo] = useState(""); const [research, setResearch] = useState<ResearchState | null>(null); const [aiKey, setAiKey] = useState(0); const abortRef = useRef<AbortController | null>(null);
   const [prose, setProse] = useState<Prose | null>(null); const [picked, setPicked] = useState<Scheme | null>(null); const [tab, setTab] = useState("matches"); const [calcEdits, setCalcEdits] = useState<Record<string, Record<string, Val>>>({});
   useEffect(() => { // the guided demo opens tabs from outside
     const take = (v?: string | null) => { if (v && ["matches", "aid", "timeline", "whatif", "report"].includes(v)) setTab(v); };
@@ -88,16 +92,28 @@ export default function Screen() {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`); return j; }
   function applyRead(j: { profile: Record<string, any>; fields?: Record<string, { confidence: Src["conf"]; evidence?: string }>; pages?: string[]; cached?: boolean }, from: "website" | "document") {
     const p = j.profile, fl = j.fields ?? {};
-    setF({ name: p.name, country: p.country, region: p.region ?? "", size: p.size ?? "unknown", sectors: p.sectors ?? [], signals: (p.signals ?? []).join("\n"), description: p.description ?? p.activities ?? "" }); setSel("");
+    const noCountry = fl.country?.confidence === "unknown"; setF({ name: p.name, country: noCountry ? "" : p.country, region: p.region ?? "", size: p.size ?? "unknown", sectors: p.sectors ?? [], signals: (p.signals ?? []).join("\n"), description: p.description ?? p.activities ?? "" }); setSel("");
     const tag = (k: string): Src => ({ from, conf: fl[k]?.confidence ?? "inferred", evidence: fl[k]?.evidence }); setSrc({ country: tag("country"), region: tag("region"), size: tag("size"), sectors: tag("sectors"), description: tag("activities") });
-    setInfo(`Read from ${j.pages?.length ?? 1} ${from === "website" ? "page(s)" : "file"}${j.cached ? " (cached)" : ""}. Confidence: ${p.confidence}. A draft, not verified: each field says whether the ${from} states it. Confirm before relying on the result.` + (p.country === "OTHER" ? " Outside NL, DE and EU, only EU-wide schemes can match." : ""));
+    setInfo(`Read from ${j.pages?.length ?? 1} ${from === "website" ? "page(s)" : "file"}${j.cached ? " (cached)" : ""}. Confidence: ${p.confidence}. A draft, not verified: each field says whether the ${from} states it. Confirm before relying on the result.` + (noCountry ? ` The ${from} does not say where the company is based, so choose the country to see matches.` : p.country === "OTHER" ? " Outside NL, DE and EU, only EU-wide schemes can match." : ""));
   }
-  async function runProfile() { setBusy("profile"); setErr(""); setInfo(""); try { applyRead(await post("/api/profile", { url }), "website"); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); } }
-  async function runDocument(file: File | undefined) {
-    if (!file) return; setBusy("document"); setErr(""); setInfo("");
-    try { const fd = new FormData(); fd.set("file", file); const r = await fetch("/api/document", { method: "POST", headers: code ? { "x-access-code": code } : {}, body: fd }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`); applyRead(j, "document"); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  /** Runs a research (a website, a name, or an uploaded document), showing each step as it happens, and fills in the form from what it found. */
+  async function stream(kind: "website" | "document", label: string, send: (signal: AbortSignal) => Promise<Response>) {
+    setBusy(kind === "document" ? "document" : "profile"); setErr(""); setInfo(""); const ac = new AbortController(); abortRef.current = ac; setResearch({ running: true, kind, input: label, events: [] });
+    if (window.matchMedia("(max-width: 1000px)").matches) window.setTimeout(() => document.querySelector(".rs")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 80); // stacked layout: bring the panel into view
+    const handle = (m: { type: string; event?: ResearchState["events"][number]; result?: NonNullable<ResearchState["result"]>; error?: string; stage?: string; code?: string }) => {
+      if (m.type === "event" && m.event) setResearch((s) => (s ? { ...s, events: [...s.events, m.event!] } : s));
+      else if (m.type === "result" && m.result) { const res = m.result; setResearch((s) => (s ? { ...s, running: false, result: res } : s)); if (res.ok) applyRead({ profile: res.profile as Record<string, any>, fields: res.fields, pages: kind === "document" ? [label] : res.pages }, kind); else setErr(`${STAGE_LABEL[res.stage]}: ${res.hint ?? "it could not be researched."}`); if (res.ok) setAiKey((k) => k + 1); }
+      else if (m.type === "error") { setResearch((s) => (s ? { ...s, running: false, error: { message: m.error ?? "The research failed.", stage: m.stage, code: m.code } } : s)); setErr(m.error ?? "The research failed."); }
+    };
+    try {
+      const r = await send(ac.signal); if (!r.ok || !r.body) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Request failed (${r.status})`); }
+      await readNdjson(r, handle);
+    } catch (e) {
+      const msg = ac.signal.aborted ? "Stopped." : (e as Error).message; setResearch((s) => (s ? { ...s, running: false, error: { message: msg } } : s)); if (!ac.signal.aborted) setErr(msg);
+    } finally { setBusy(""); abortRef.current = null; }
   }
+  const runResearch = () => stream("website", url.trim(), (signal) => fetch("/api/research", { method: "POST", headers: { "content-type": "application/json", ...(code ? { "x-access-code": code } : {}) }, body: JSON.stringify({ input: url }), signal }));
+  const runDocument = async (file: File | undefined) => { if (!file) return; const fd = new FormData(); fd.set("file", file); await stream("document", file.name, (signal) => fetch("/api/research/document", { method: "POST", headers: code ? { "x-access-code": code } : {}, body: fd, signal })); };
   async function runProse() { setBusy("prose"); setErr(""); try { const j = await post("/api/prose", { profile }); setProse({ map: j.prose ?? {}, notes: j.notes ?? [], tokens: (j.usage?.in ?? 0) + (j.usage?.out ?? 0) }); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); } }
   function readProject() {
     const i = intakeFromText(pjText, ASOF); setProject((p) => ({ ...p, ...(i.project.budget ? { budget: i.project.budget } : {}), ...(i.project.start ? { start: i.project.start } : {}), started: i.project.started !== "unknown" ? i.project.started : p.started, text: pjText }));
@@ -113,10 +129,11 @@ export default function Screen() {
   return (
     <div className="wrap" style={{ paddingTop: "var(--s7)" }}>
       <div className="sec-head" style={{ marginBottom: "var(--s6)" }}><span className="mono">Screen</span><span className="mono muted">Describe a company. Matching runs in your browser by fixed rules.</span></div>
-      <div className="screen">
+      <p className="ov-new" role="note"><b className="mono">Updated build .10</b> Pick a company on the left, and the new Claude overview and expandable Key grants appear at the top of the results.</p>
+      <div className={"screen" + (research ? " has-research" : "")}>
         <aside className="screen-form noprint" aria-label="Company profile" style={{ gridArea: "form" }}>
           {status?.live && <>
-            <div className="field"><label htmlFor="url">Company website</label><div style={{ display: "flex", gap: 10, alignItems: "end" }}><input id="url" value={url} placeholder="https://company.example" onChange={(e) => setUrl(e.target.value)} /><button className="btn" style={{ padding: "12px 16px" }} disabled={!url || busy !== ""} onClick={runProfile}>{busy === "profile" ? "Reading" : "Profile"}</button></div></div>
+            <div className="field"><label htmlFor="url">Company website or name</label><div style={{ display: "flex", gap: 10, alignItems: "end" }}><input id="url" style={{ flex: 1, minWidth: 0 }} value={url} placeholder="https://company.example, or a company name" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && url && busy === "") void runResearch(); }} />{busy === "profile" ? <button className="btn alt" style={{ padding: "12px 14px", flex: "none", whiteSpace: "nowrap" }} onClick={() => abortRef.current?.abort()}>Stop</button> : <button className="btn" style={{ padding: "12px 14px", flex: "none", whiteSpace: "nowrap" }} disabled={!url || busy !== ""} onClick={() => void runResearch()}>Research</button>}</div><span className="hint">Reads the key pages of the site and checks every fact against the page's own words.</span></div>
             <div className="field"><label htmlFor="doc">Or a document: annual report, pitch deck, project description</label><input id="doc" type="file" accept=".pdf,.docx,.txt,.md" disabled={busy !== ""} onChange={(e) => { void runDocument(e.target.files?.[0]); e.target.value = ""; }} /><span className="hint">{busy === "document" ? "Reading the file…" : "PDF, Word or text, up to 4 MB. Scanned pages cannot be read."}</span></div>
             {status.needsCode && <div className="field"><label htmlFor="code">Access code</label><input id="code" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></div>}</>}
           {info && <div className="note" role="status">{info}</div>}
@@ -143,12 +160,16 @@ export default function Screen() {
           {ready && <p className="faint" style={{ fontSize: 14, marginTop: 18 }}>Questions about this company? <button type="button" className="linkbtn" onClick={() => { try { sessionStorage.setItem("gf-chat-start", companyToText(profile, project)); } catch { /* ignore */ } router.push("/assistant"); }}>Ask the grantbot about it</button>.</p>}
           <p className="faint" style={{ fontSize: 14, marginTop: 18 }}>Have a list of companies? <Link href="/screen/bulk">Screen a whole list at once</Link>.</p>
         </aside>
+        {research && <div style={{ gridArea: "research", minWidth: 0 }}><ResearchPanel state={research} /></div>}
         {!ready ? <div className="empty-state" style={{ gridArea: "plate" }}><h2>Choose a company</h2><p>Pick one of the real companies on the left, or describe your own: select a country, then add its size, sectors and what it does. Its matches light up here.</p></div> : <>
         <div className="plate" style={{ gridArea: "plate", padding: "26px 26px 20px" }}>
             <DotField lit={lit} rings={rings} onPick={onPick} label={`${n.lit} schemes lit for this company, ${n.ring} relevant but not open`} />
             <div className="legend mono"><span><i />{n.lit} lit</span><span><i className="rg" />{n.ring} relevant, not open</span><span><i className="cold" />{SCHEMES.length - n.lit - n.ring} cold</span><span style={{ marginLeft: "auto" }}>Hover, or use arrow keys</span></div>
         </div>
         <div style={{ gridArea: "results", minWidth: 0 }}>
+          <Overview profile={profile} brief={brief} checks={checks} live={!!status?.live} code={code} autoKey={aiKey}
+            onOpen={(id) => { setPicked(BY_ID[id]); window.setTimeout(() => document.querySelector("section.dossier")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60); }}
+            onAsk={(id) => { try { sessionStorage.setItem("gf-chat-start", companyToText(profile, project) + ` Tell me more about ${BY_ID[id].name}: how it applies to this company, what to confirm, and the next step.`); } catch { /* ignore */ } router.push("/assistant"); }} />
           {picked && <section className="dossier" style={{ borderTopStyle: "solid" }}><div className="toolbar" style={{ marginBottom: 16 }}><h3>{picked.name}</h3><button className="btn alt" onClick={() => setPicked(null)}>Close</button></div><p className="note">Not among the matches for this company: it did not pass the filters or the theme check. Terms below are for reference.</p><SchemeDetail s={picked} /></section>}
           <div className="tabbar noprint"><Tabs tabs={tabs} active={tab} onChange={setTab} label="Screening results" />{["aid", "timeline", "whatif"].includes(tab) && <button type="button" className="btn" onClick={() => { setTab("report"); setPrintNext(true); }}>Client brief (PDF)</button>}</div>
           {tab === "matches" && <div role="tabpanel" id="panel-matches" aria-labelledby="tab-matches">

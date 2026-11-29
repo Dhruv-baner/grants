@@ -688,3 +688,5 @@ button.cl-stat:hover { border-color: var(--ink); } .cl-stat[aria-pressed="true"]
 @media (max-width: 760px) { .ov-hero { padding: var(--s4); } .ov-cols, .ov-grid { grid-template-columns: 1fr; gap: var(--s3); } .ov-head { grid-template-columns: minmax(0, 1fr) auto; } .ov-n { display: none; } .ov-side { min-width: 0; } .ov-bar { width: 80px; } .ov-body { padding: 4px 14px 14px; } }
 @media (prefers-reduced-motion: reduce) { .ov-skel i, .ov-body { animation: none; } .ov-card, .ov-chev { transition: none; } .ov-card:hover { transform: none; } }
 @media print { .ov { display: none !important; } }
+.ov-new { margin: 0 0 var(--s5); padding: 10px 14px; border: 2px solid var(--ember); background: var(--sheet); font-size: 14.5px; } .ov-new b { color: #9a2a0a; margin-right: 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+@media print { .ov-new { display: none !important; } }
