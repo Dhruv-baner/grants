@@ -8,5 +8,5 @@ export interface ProgRef { id: string; label: string; covered: boolean; quote: s
 export type Ordered = "yes" | "no" | "unknown";
 export interface NoteResult {
   summary: string; keyPoints: KeyPoint[]; facts: Partial<Record<FactKey, Fact>>; nums: { amountEur?: number; employees?: number };
-  ordered: Ordered; openQuestions: OpenQuestion[]; nextSteps: NextStep[]; programmes: ProgRef[]; words: number; source: "rules" | "claude";
+  ordered: Ordered; openQuestions: OpenQuestion[]; nextSteps: NextStep[]; programmes: ProgRef[]; words: number; source: "rules" | "ai";
 }

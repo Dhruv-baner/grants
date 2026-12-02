@@ -4,6 +4,8 @@ export interface LlmResult { text: string; inputTokens: number; outputTokens: nu
 export interface LlmTool { name: string; description?: string; schema: Record<string, unknown>; }
 export interface Llm { complete(a: { system: string; user: string; task: "profile" | "brief"; maxTokens: number; tool?: LlmTool; search?: { maxUses: number } }): Promise<LlmResult>; }
 export class LlmError extends Error { constructor(msg: string, public status = 502) { super(msg); } }
+/** A model name for display: the technical identifier without the vendor prefix. */
+export const modelLabel = (m: string) => m.replace(/^[a-z]+-/, "");
 export const MODELS = { profile: process.env.GS_MODEL_PROFILE || "claude-haiku-5-5", brief: process.env.GS_MODEL_BRIEF || "claude-sonnet-5-5" };
 
 export class AnthropicLlm implements Llm {

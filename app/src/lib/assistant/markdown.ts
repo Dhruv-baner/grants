@@ -24,7 +24,7 @@ function blockMd(b: Block, cites: Citation[]): string {
 const FOOTS: Record<string, string> = { estimate: "Estimates are not offers or decisions, and do not say a company qualifies.", combine: "Only combining rules with a source are stated. Check each programme's own conditions.", checks: "A check is not advice that a company qualifies." };
 const FOOT = (kind: string) => `_Programme data as of ${fmtDate(DATA_AS_OF)}. ${FOOTS[kind] ?? "A checklist says what the official page asks for. It is not advice that a company qualifies."}_`;
 export function answerToMarkdown(a: Answer, cites: Citation[] = collectCitations(a), aiText?: string): string {
-  const parts = [aiText ? `${aiText}\n\n_Written by Claude from the programme's record, with numbers checked against the data._` : "", ...a.blocks.map((b) => blockMd(b, cites)).filter(Boolean)];
+  const parts = [aiText ? `${aiText}\n\n_Written by AI from the programme's record, with numbers checked against the data._` : "", ...a.blocks.map((b) => blockMd(b, cites)).filter(Boolean)];
   if (cites.length) parts.push("**Sources**\n" + cites.map((c) => `${c.n}. [${c.label}](${c.url})`).join("\n"));
   if (a.kind !== "help" && a.kind !== "beta") parts.push(FOOT(a.kind));
   return parts.filter(Boolean).join("\n\n");

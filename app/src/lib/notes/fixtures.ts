@@ -1,4 +1,4 @@
-// Fictional calls with answer keys. They are the quality yardstick for the notes (rules and Claude alike) and the sample call in the app.
+// Fictional calls with answer keys. They are the quality yardstick for the notes (rules and AI alike) and the sample call in the app.
 export interface Fixture { id: string; label: string; text: string; expect: { company?: string; country?: string; region?: string; size?: string; employees?: number; sector?: string[]; project?: string; amountEur?: number; timing?: string; ordered?: "yes" | "no" | "unknown"; previous?: string; decision?: string; programmes?: string[]; nextWhen?: string; said?: string; noFacts?: boolean; forbid?: string[] }; }
 export const FIXTURES: Fixture[] = [
   { id: "demo", label: "Spoken, no punctuation (the demo script)", text: "we're a 40 person manufacturer in gelderland we want to replace our gas heating with heat pumps around 300 thousand euros we haven't ordered anything yet they'd like to start in spring and the decision sits with the finance director next step is a follow up call on thursday",

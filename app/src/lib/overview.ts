@@ -1,4 +1,4 @@
-// A company overview for a consultant, and a short angle for each key grant, written by Claude from facts only. Every text is checked before it is kept:
+// A company overview for a consultant, and a short angle for each key grant, written by AI from facts only. Every text is checked before it is kept:
 // no number that is not in the data, and no claim that the company is eligible. What fails is dropped and the rule-based text stays. Client-safe: no server imports.
 import { allowedNumbers, numbersIn } from "./grounding";
 import { parseJson } from "./jsonish";
@@ -20,14 +20,16 @@ export const OVERVIEW_TOOL: LlmTool = { name: "write_overview", description: "Wr
 
 const SIZE_WORD = { micro: "micro", small: "small", medium: "medium-sized", large: "large" } as const;
 const PLACE = { NL: "in the Netherlands", DE: "in Germany", EU: "in the EU", OTHER: "outside the EU" } as const;
+/** A sector name in running text: only a first capital that starts an ordinary word is lowered, so "Energy & climate" becomes "energy & climate" but "Digital, AI & ICT" keeps AI and ICT. */
+const soft = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** The same overview from plain rules, instant and free: used until Claude's version arrives, and whenever it cannot be used. */
+/** The same overview from plain rules, instant and free: used until the AI's version arrives, and whenever it cannot be used. */
 export function quickOverview(p: Profile, items: { name: string; status_clean: string }[]): Overview {
   const sector = (p.sectors ?? [])[0]; const size = p.size && p.size !== "unknown" ? SIZE_WORD[p.size] : ""; const place = p.region ? `in ${p.region}` : PLACE[p.country];
-  const noun = [size, sector ? sector.toLowerCase() : "", "company"].filter(Boolean).join(" "); const open = items.filter((i) => i.status_clean === "open" || i.status_clean === "rolling").length;
+  const noun = [size, sector ? soft(sector) : "", "company"].filter(Boolean).join(" "); const open = items.filter((i) => i.status_clean === "open" || i.status_clean === "rolling").length;
   const act = (p.activities || p.description || "").replace(/\s+/g, " ").trim(); const first = act.split(/(?<=[.!?])\s/)[0].slice(0, 220);
   const fit = items.length ? `${items.length} ${items.length === 1 ? "programme passes" : "programmes pass"} the rules for it, ${open} of them open or rolling now.` : "No open programme passes the rules for it yet.";
-  const strengths = (p.signals ?? []).slice(0, 3).map((s) => s.slice(0, 80)); if (!strengths.length && sector) strengths.push(`Works in ${sector.toLowerCase()}`);
+  const strengths = (p.signals ?? []).slice(0, 3).map((s) => s.slice(0, 80)); if (!strengths.length && sector) strengths.push(`Works in ${soft(sector)}`);
   const watch: string[] = []; if (!size) watch.push("Company size is not confirmed"); if (!p.region && (p.country === "NL" || p.country === "DE")) watch.push("No region given, so regional programmes cannot be checked"); if (!(p.signals ?? []).length) watch.push("No project signals given: add a planned project to sharpen the matches");
   return { headline: `${cap(noun)} ${place}`, summary: [first, fit].filter(Boolean).join(" "), strengths, watchouts: watch.length ? watch : ["Confirm each programme's conditions before relying on it"], next_step: items.length ? `Start with ${items[0].name}: confirm its open conditions, then check its timing.` : "Add a project or change the profile to widen the matches." };
 }
@@ -43,7 +45,7 @@ export async function llmOverview(profile: Profile, matches: MatchEntry[], by: R
   const co = { name: profile.name, country: profile.country, region: profile.region, size: profile.size, sectors: profile.sectors, activities: (profile.activities ?? "").slice(0, 400), signals: (profile.signals ?? []).slice(0, 8) };
   const res = await llm.complete({ system: OVERVIEW_SYSTEM, user: `<company>${JSON.stringify(co)}</company>\n<schemes>${JSON.stringify(pack)}</schemes>`, task: "brief", maxTokens: 1800, tool: OVERVIEW_TOOL });
   const usage = { in: res.inputTokens, out: res.outputTokens }; const raw = parseJson(res.text ?? "");
-  if (!raw || typeof raw !== "object") { notes.push(`Claude's reply could not be used${res.stopReason === "max_tokens" ? " (it was cut off)" : ""}; the rule-based overview is shown.`); return { overview, grants, notes, usage }; }
+  if (!raw || typeof raw !== "object") { notes.push(`The AI's reply could not be used${res.stopReason === "max_tokens" ? " (it was cut off)" : ""}; the rule-based overview is shown.`); return { overview, grants, notes, usage }; }
   const rows = top.map((m) => by[m.scheme_id]); const base = new Set<string>(); for (const n of allowedNumbers({} as Scheme, profile)) base.add(n); for (const r of rows) for (const n of allowedNumbers(r, profile)) base.add(n);
   const str = (v: unknown, max: number, label: string): string | undefined => { if (typeof v !== "string" || !v.trim()) return undefined; const t = v.replace(/\s+/g, " ").trim().slice(0, max); const why = problem(t, base); if (why) { notes.push(`The ${label} was dropped: ${why}.`); return undefined; } return t; };
   const list = (v: unknown, label: string) => (Array.isArray(v) ? v : []).map((x) => str(x, 140, label)).filter((x): x is string => !!x).slice(0, 3);

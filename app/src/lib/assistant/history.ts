@@ -1,5 +1,5 @@
 // Saved conversations live only in this browser. To stay small and never go stale, a conversation stores just the questions
-// (plus any follow-up answer from Claude and the user's thumbs); the answers are rebuilt from the current data when it is opened.
+// (plus any follow-up answer from AI and the user's thumbs); the answers are rebuilt from the current data when it is opened.
 import { respond, type Answer, type Ctx } from "./engine";
 
 export interface Turn { q: string; ai?: string; fb?: "up" | "down"; route?: string; }

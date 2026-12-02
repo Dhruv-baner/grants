@@ -2,7 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { BY_ID, SCHEMES } from "./data";
 import type { Llm } from "./llm";
-import { MODELS, LlmError } from "./llm";
+import { MODELS, LlmError, modelLabel } from "./llm";
 import { Limiter } from "./limits";
 import { match } from "./matcher";
 import { DocumentError, extractDocumentText, MAX_DOC_BYTES } from "./document";
@@ -42,7 +42,7 @@ async function guard(req: Request, d: Deps): Promise<{ body: any } | Response> {
 }
 export function handleStatus(d: Deps) { return json({ build: BUILD, live: !!d.llm, needsCode: !!d.accessCode, limits: d.limiter.snapshot() }); }
 
-const unusable = (why: "cut_off" | "not_json") => `Claude's reply could not be used (${why === "cut_off" ? "it was cut off" : "it was not in the expected format"}). Try again.`;
+const unusable = (why: "cut_off" | "not_json") => `The AI's reply could not be used (${why === "cut_off" ? "it was cut off" : "it was not in the expected format"}). Try again.`;
 const SITE_MSG: Record<SiteErrorCode, string> = {
   blocked: "That site blocks automated reading (it refused the request). Upload its annual report or another file, or enter the profile by hand.", not_found: "That page was not found. Check the website address.",
   timeout: "The site took too long to answer. Try again, or enter the profile by hand.", dns: "That website address could not be found. Check the spelling.", tls: "The site's security certificate could not be verified, so it was not read.",
@@ -81,7 +81,7 @@ export async function handleProse(req: Request, d: Deps) {
   catch (e: any) { if (e instanceof LlmError) return json({ error: e.message }, e.status); return json({ error: "Could not generate text." }, 502); }
 }
 
-/** The company overview and an angle for each key grant, written by Claude. The matches are recomputed here from the profile alone, so the client cannot put its own facts in front of the model. */
+/** The company overview and an angle for each key grant, written by AI. The matches are recomputed here from the profile alone, so the client cannot put its own facts in front of the model. */
 export async function handleOverview(req: Request, d: Deps) {
   const g = await guard(req, d); if (g instanceof Response) return g;
   const p = g.body?.profile; if (!p || !["NL", "DE", "EU", "OTHER"].includes(p.country)) return json({ error: "Provide a profile with a country." }, 400);
@@ -89,7 +89,7 @@ export async function handleOverview(req: Request, d: Deps) {
     sectors: (Array.isArray(p.sectors) ? p.sectors : []).filter((s: unknown) => typeof s === "string").slice(0, 3), signals: (Array.isArray(p.signals) ? p.signals : []).filter((s: unknown) => typeof s === "string").map((s: string) => s.slice(0, 80)).slice(0, 8),
     description: String(p.description ?? p.activities ?? "").slice(0, 400), activities: String(p.activities ?? p.description ?? "").slice(0, 400) };
   const matches = match(profile, SCHEMES).matches; if (!matches.length) return json({ overview: {}, grants: {}, notes: ["No matches to describe."], usage: { in: 0, out: 0 } });
-  try { const r = await llmOverview(profile, matches, BY_ID, d.llm!); d.limiter.addTokens(r.usage.in + r.usage.out); return json({ ...r, build: BUILD, model: MODELS.brief }); }
+  try { const r = await llmOverview(profile, matches, BY_ID, d.llm!); d.limiter.addTokens(r.usage.in + r.usage.out); return json({ ...r, build: BUILD, model: modelLabel(MODELS.brief) }); }
   catch (e: any) { if (e instanceof LlmError) return json({ error: e.message }, e.status); return json({ error: "Could not write the overview." }, 502); }
 }
 
@@ -132,7 +132,7 @@ export async function handleDiagnostics(req: Request, d: Deps) {
   const ids = (asked.length ? asked : DUTCH.slice(0, 4).map((c) => c.id)).filter((i) => DUTCH.some((c) => c.id === i)).slice(0, maxFor(mode));
   if (!ids.length) return json({ error: "Choose at least one company from the list." }, 400);
   const rows = await checkCompanies(ids, { fetchSite: d.fetchSite ?? ((u) => fetchCompany(u)), llm: d.llm!, get: d.get, getPdf: d.getPdf }, mode === "agent" ? 4 : 3, mode === "agent" ? 44_000 : 28_000, mode);
-  d.limiter.addTokens(rows.reduce((n, r) => n + (r.tokens?.in ?? 0) + (r.tokens?.out ?? 0), 0)); return json({ rows, mode, build: BUILD, model: MODELS.profile });
+  d.limiter.addTokens(rows.reduce((n, r) => n + (r.tokens?.in ?? 0) + (r.tokens?.out ?? 0), 0)); return json({ rows, mode, build: BUILD, model: modelLabel(MODELS.profile) });
 }
 
 /** Streams a run as one JSON object per line: each step as it happens, then the result, or an error with its stage and code. */

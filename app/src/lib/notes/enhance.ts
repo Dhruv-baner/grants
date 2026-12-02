@@ -1,5 +1,5 @@
-// Optional: Claude rewrites the notes, then everything it says is checked against the transcript. Only verified pieces are kept,
-// and Claude may fill a gap but never overwrite a fact the rules already found.
+// Optional: AI rewrites the notes, then everything it says is checked against the transcript. Only verified pieces are kept,
+// and AI may fill a gap but never overwrite a fact the rules already found.
 import { parseJson } from "../jsonish";
 import type { Llm, LlmTool } from "../llm";
 import { extractNotes } from "./extract";
@@ -40,10 +40,10 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+
 const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
 
 export interface Enhanced { note: NoteResult; kept: number; dropped: number; reason?: "unreadable" | "nothing_verified"; why?: "cut_off" | "not_json"; }
-/** Checks Claude's answer against the transcript and merges what holds up into the rule-based notes. */
+/** Checks the AI's answer against the transcript and merges what holds up into the rule-based notes. */
 export function validateEnhanced(raw: Record<string, unknown> | null, transcript: string, base: NoteResult): Enhanced {
   if (!raw) return { note: base, kept: 0, dropped: 0, reason: "unreadable" };
-  const ok = said(transcript, base); let kept = 0, dropped = 0; const good = (cond: boolean) => { if (cond) kept++; else dropped++; return cond; }; const note: NoteResult = { ...base, facts: { ...base.facts }, nums: { ...base.nums }, source: "claude" };
+  const ok = said(transcript, base); let kept = 0, dropped = 0; const good = (cond: boolean) => { if (cond) kept++; else dropped++; return cond; }; const note: NoteResult = { ...base, facts: { ...base.facts }, nums: { ...base.nums }, source: "ai" };
   const summary = str(raw.summary, 600); if (summary && good(numbersOk(summary, ok) && !BAD_CLAIM.test(summary))) note.summary = summary;
   const kps: KeyPoint[] = []; for (const p of arr(raw.key_points)) { const text = str(p.text, 200), quote = str(p.quote, 300); if (kps.length < 7 && good(!!text && quoteInTranscript(transcript, quote) && numbersOk(text, ok) && !BAD_CLAIM.test(text))) kps.push({ text, quote }); }
   if (kps.length >= 3) note.keyPoints = kps;

@@ -1,4 +1,4 @@
-// A live check of the website reader: real Dutch company sites, the real Claude call, and a plain report of what happened at each step.
+// A live check of the website reader: real Dutch company sites, the real AI call, and a plain report of what happened at each step.
 // It only ever reads companies from this list, so it cannot be used to fetch an address someone chooses.
 import type { Llm } from "./llm";
 import { researchCompany } from "./agent/agent";
@@ -30,7 +30,7 @@ const fill = (row: Row, r: { fields: Fields; profile: { country?: string; region
   row.country = { value: r.profile.country ?? "", confidence: f.country.confidence }; row.region = { value: r.profile.region || "", confidence: f.region.confidence }; row.size = { value: r.profile.size ?? "unknown", confidence: f.size.confidence }; row.sectors = { value: (r.profile.sectors ?? []).join("; "), confidence: f.sectors.confidence };
   row.countryRight = r.profile.country === "NL" && f.country.confidence !== "unknown"; row.regionRight = sameRegion(r.profile.region ?? "", c.region);
 };
-/** Runs one company in the chosen mode: "fetch" only reads the site (free), "oneshot" is the old reader (one Claude call), "agent" is the research agent. */
+/** Runs one company in the chosen mode: "fetch" only reads the site (free), "oneshot" is the old reader (one AI call), "agent" is the research agent. */
 export async function checkOne(c: Company, d: Deps, mode: Mode = "oneshot", ms = 28_000): Promise<Row> {
   const row: Row = { id: c.id, name: c.name, url: c.url, ok: false, stage: "fetch", mode }; const t0 = Date.now();
   try {
@@ -41,7 +41,7 @@ export async function checkOne(c: Company, d: Deps, mode: Mode = "oneshot", ms =
     const site = await withTimeout(d.fetchSite(c.url), ms); row.fetchMs = Date.now() - t0; row.pages = site.pages.length; row.chars = site.text.length;
     if (mode === "fetch") { row.stage = "done"; row.ok = true; row.outcome = "ok"; return row; }
     row.stage = "read"; const t1 = Date.now(); const r = await withTimeout(buildProfile(site, d.llm), Math.max(1000, ms - row.fetchMs)); row.readMs = Date.now() - t1; row.tokens = r.usage; row.costUsd = costUsd(r.usage);
-    if (r.unreadable) { row.unreadable = true; row.why = r.why; row.error = `Claude's reply could not be used (${r.why === "cut_off" ? "it was cut off" : "it was not in the expected format"}).`; row.code = "unreadable"; row.outcome = "unreadable"; return row; }
+    if (r.unreadable) { row.unreadable = true; row.why = r.why; row.error = `The AI's reply could not be used (${r.why === "cut_off" ? "it was cut off" : "it was not in the expected format"}).`; row.code = "unreadable"; row.outcome = "unreadable"; return row; }
     fill(row, r, c); row.outcome = "ok";
   } catch (e) { const se = classify(e); row.error = se.message; row.code = se.code; row.outcome = se.code; }
   return row;

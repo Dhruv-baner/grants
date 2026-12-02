@@ -3,7 +3,7 @@ import type { RuleResult } from "./rules";
 import type { NoteResult } from "./types";
 
 export function noteToMarkdown(title: string, date: string, n: NoteResult, opts: { rules?: RuleResult; crm?: CrmField[]; jottings?: string; transcript?: string } = {}): string {
-  const out = [`# ${title || "Call notes"}`, `_${date}${n.source === "claude" ? ". Enhanced by Claude, every quote checked against the transcript." : ". Structured from the transcript; every point links to what was said."}_`, `## Summary\n${n.summary}`];
+  const out = [`# ${title || "Call notes"}`, `_${date}${n.source === "ai" ? ". Enhanced by AI, every quote checked against the transcript." : ". Structured from the transcript; every point links to what was said."}_`, `## Summary\n${n.summary}`];
   if (n.keyPoints.length) out.push("## Key points\n" + n.keyPoints.map((p) => `- ${p.text}\n  > “${p.quote}”`).join("\n"));
   const rows = (Object.entries(n.facts) as [string, { value: string; quote: string | null }][]).filter(([, x]) => x.value);
   if (rows.length) out.push("## Facts from the call\n" + rows.map(([k, x]) => `- **${k.replace(/_/g, " ")}:** ${x.value}${x.quote ? ` (“${x.quote}”)` : ""}`).join("\n"));

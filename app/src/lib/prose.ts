@@ -1,4 +1,4 @@
-// Claude writes short prose per match; every number must exist in the data (grounding check), else template text is kept.
+// AI writes short prose per match; every number must exist in the data (grounding check), else template text is kept.
 import { groundingViolations } from "./grounding";
 import type { Llm } from "./llm";
 import type { MatchEntry, Profile, Scheme } from "./types";
@@ -26,7 +26,7 @@ export async function llmProse(profile: Profile, matches: MatchEntry[], by: Reco
   const co = { country: profile.country, region: profile.region, size: profile.size, sectors: profile.sectors, activities: (profile.activities ?? "").slice(0, 400), signals: (profile.signals ?? []).slice(0, 8) };
   const res = await llm.complete({ system: PROSE_SYSTEM, user: `<company>${JSON.stringify(co)}</company>\n<schemes>${JSON.stringify(pack)}</schemes>`, task: "brief", maxTokens: 3000 });
   const arr = parseItems(res.text);
-  if (!arr.length) notes.push(`Claude's reply could not be read${res.stopReason ? ` (it stopped because: ${res.stopReason})` : ""}; template text kept. It began: "${res.text.replace(/\s+/g, " ").slice(0, 140)}"`);
+  if (!arr.length) notes.push(`The AI's reply could not be read${res.stopReason ? ` (it stopped because: ${res.stopReason})` : ""}; template text kept. It began: "${res.text.replace(/\s+/g, " ").slice(0, 140)}"`);
   for (const it of arr) {
     const row = by[it?.scheme_id]; if (!row || !matches.some((m) => m.scheme_id === it.scheme_id) || typeof it.why_it_fits !== "string") continue;
     const watch = (Array.isArray(it.watch_outs) ? it.watch_outs : []).filter((w: unknown) => typeof w === "string") as string[];

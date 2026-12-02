@@ -1,4 +1,4 @@
-// Optional free-form follow-up questions about ONE covered programme, answered by Claude from that programme's record only.
+// Optional free-form follow-up questions about ONE covered programme, answered by AI from that programme's record only.
 // The deterministic answers never depend on this. If the model is unavailable, unsure or ungrounded, the caller shows the beta message instead.
 import { BY_ID } from "../data";
 import { groundingViolations } from "../grounding";
