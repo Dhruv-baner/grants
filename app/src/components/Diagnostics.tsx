@@ -10,8 +10,8 @@ import { DUTCH, type Mode, maxFor } from "@/lib/dutch";
 
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: "agent", label: "Research agent (new)", hint: "Reads the key pages, records facts with exact quotes, and may choose more pages. Up to 4 companies a run, about a cent each." },
-  { id: "oneshot", label: "One-shot reader (old)", hint: "One Claude call over up to 5 pages. Up to 6 companies a run." },
-  { id: "fetch", label: "Fetch only (free)", hint: "Only checks that each site can be reached and read. No Claude and no cost. Up to 6 companies a run." },
+  { id: "oneshot", label: "One-shot reader (old)", hint: "One AI call over up to 5 pages. Up to 6 companies a run." },
+  { id: "fetch", label: "Fetch only (free)", hint: "Only checks that each site can be reached and read. No AI and no cost. Up to 6 companies a run." },
 ];
 const cell = (x?: { value: string; confidence: string }) => (x ? <><span>{x.value || "not found"}</span><small className="dg-conf">{x.confidence}</small></> : <span className="dg-na">-</span>);
 const secs = (ms?: number) => `${((ms ?? 0) / 1000).toFixed(1)} s`;
@@ -46,8 +46,8 @@ export default function Diagnostics() {
   return (
     <div className="wrap dg">
       <header className="dg-head"><p className="dg-kick mono">Live check</p><h1>Try the research agent</h1>
-        <p className="dg-lede">This runs the research agent on real Dutch company websites, and on a company brief, with your Claude key. It shows what happens at each step, so you can see what works and what does not. It uses your credits (about a cent per company, nothing for fetch only) and is not linked from the menu.</p></header>
-      {status && !status.live && <p className="dg-warn" role="alert">Live mode is off on this site. Add your Claude key (ANTHROPIC_API_KEY) in the host settings to run the check.</p>}
+        <p className="dg-lede">This runs the research agent on real Dutch company websites, and on a company brief, with your AI key. It shows what happens at each step, so you can see what works and what does not. It uses your credits (about a cent per company, nothing for fetch only) and is not linked from the menu.</p></header>
+      {status && !status.live && <p className="dg-warn" role="alert">Live mode is off on this site. Add your AI key (ANTHROPIC_API_KEY) in the host settings to run the check.</p>}
       <fieldset className="dg-mode" disabled={!!busy}><legend>What to run</legend>{MODES.map((m) => <label key={m.id} className="dg-radio"><input type="radio" name="mode" checked={mode === m.id} onChange={() => pick(m.id)} /><span><b>{m.label}</b><small>{m.hint}</small></span></label>)}</fieldset>
       <fieldset className="dg-pick" disabled={!!busy}><legend>Companies to check (up to {limit})</legend>
         <div className="dg-grid">{DUTCH.map((c) => <label key={c.id} className="dg-opt"><input type="checkbox" checked={picked.includes(c.id)} disabled={!picked.includes(c.id) && picked.length >= limit} onChange={() => toggle(c.id)} /><span><b>{c.name}</b><small>{c.url.replace("https://", "")}</small></span></label>)}</div></fieldset>

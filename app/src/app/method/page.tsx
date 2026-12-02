@@ -30,7 +30,7 @@ export default function Method() {
       <div className="sec-head"><span className="mono">Method</span><span className="mono muted">How fit is judged</span></div>
       <div className="method-grid"><h1 style={{ fontSize: "var(--t-3xl)" }}>Fit is a score you can <em>read.</em></h1>
         <div><p style={{ fontSize: 21, lineHeight: 1.45 }}>Fit is not a model&apos;s opinion. It is a fixed set of rules, applied the same way every time. The same company description always gives the same ranking, and every match shows how many points came from where.</p>
-          <p className="muted">Claude is never used to decide a match. When live mode is on, the curated AI brief uses it to write the short explanations, and any number it writes that is not in the data is thrown away.</p></div></div>
+          <p className="muted">AI is never used to decide a match. When live mode is on, the curated AI brief uses it to write the short explanations, and any number it writes that is not in the data is thrown away.</p></div></div>
 
       <section className="section-tight"><div className="sec-head"><span className="mono">Step 1</span><span className="mono">Filter</span></div>
         <div className="method-grid"><h2>What cannot apply is removed.</h2><ul style={{ margin: 0, paddingLeft: 20, fontSize: 18, lineHeight: 1.6 }}>

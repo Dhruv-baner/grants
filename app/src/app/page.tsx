@@ -18,7 +18,7 @@ export default function Home() {
 
       <section className="band-ember section-tight" style={{ marginTop: "var(--s7)" }}>
         <div className="wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 32, flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: "var(--t-3xl)", maxWidth: "11ch", color: "var(--ink)" }}>Start with a company. See what lights up.</h2>
+          <h2 style={{ fontSize: "var(--t-3xl)", maxWidth: "11ch", color: "var(--ink)" }}>Start with a company. See what fits.</h2>
           <Magnetic><Link className="btn on-dark" href="/screen">Screen a company <span className="arr">→</span></Link></Magnetic>
         </div>
       </section>

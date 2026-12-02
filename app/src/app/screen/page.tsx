@@ -5,7 +5,6 @@ import { companyToText } from "@/lib/assistant/company";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BriefView from "@/components/BriefView";
 import ClientReport from "@/components/ClientReport";
-import DotField from "@/components/DotField";
 import Overview from "@/components/Overview";
 import ResearchPanel, { type ResearchState } from "@/components/ResearchPanel";
 import { readNdjson } from "@/lib/streamNdjson";
@@ -70,8 +69,6 @@ export default function Screen() {
   const result = useMemo(() => (ready ? match(profile, SCHEMES) : EMPTY), [profile, ready]);
   const brief = useMemo(() => { const b = buildBrief(profile, result, BY_ID, META.as_of);
     if (prose) b.matches = b.matches.map((m) => (prose.map[m.scheme_id] ? { ...m, why_it_fits: prose.map[m.scheme_id].why, watch_outs: prose.map[m.scheme_id].watch.length ? prose.map[m.scheme_id].watch : m.watch_outs } : m)); return b; }, [profile, result, prose]);
-  const lit = useMemo(() => Object.fromEntries(result.matches.map((m) => [m.scheme_id, m.fit ?? "low"])) as Record<string, "high" | "medium" | "low">, [result]);
-  const rings = useMemo(() => result.not_open.map((m) => m.scheme_id), [result]);
   // everything built on top of the ranking
   const ids = useMemo(() => result.matches.slice(0, 8).map((m) => m.scheme_id), [result]);
   const checks = useMemo(() => Object.fromEntries(result.matches.map((m) => [m.scheme_id, checksFor(profile, project, BY_ID[m.scheme_id])])), [result, profile, project]);
@@ -121,7 +118,6 @@ export default function Screen() {
     setSrc((p) => { const n = { ...p }; const add = (k: FKey, has: boolean, was: boolean) => { if (has && !was) n[k] = { from: "text", conf: "inferred" }; }; add("country", !!fi.country, !!f.country); add("region", !!fi.region, !!f.region); add("size", !!fi.size, f.size !== "unknown"); add("sectors", !!fi.sectors, f.sectors.length > 0); add("description", !!fi.description, !!f.description); return n; });
     setInfo(i.found.length ? `Read from your text: ${i.found.join(", ")}. Fields you had already filled in were left alone. Check them.` : "Nothing useful was found in that text. Add a country, a budget or a start date.");
   }
-  const onPick = (s: Scheme) => { if (lit[s.id]) { setPicked(null); setTab("matches"); window.setTimeout(() => { const el = document.getElementById("m-" + s.id); if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } }, 50); } else setPicked(s); };
   const estimateFor = useCallback((id: string) => { setTab("aid"); window.setTimeout(() => document.getElementById("calc-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }, []);
   const n = { lit: result.matches.length, ring: result.not_open.length };
   const tabs = [{ id: "matches", label: "Matches", count: n.lit }, { id: "aid", label: "Aid and stack" }, { id: "timeline", label: "Timeline" }, { id: "whatif", label: "What if" }, { id: "report", label: "Client brief" }];
@@ -129,7 +125,6 @@ export default function Screen() {
   return (
     <div className="wrap" style={{ paddingTop: "var(--s7)" }}>
       <div className="sec-head" style={{ marginBottom: "var(--s6)" }}><span className="mono">Screen</span><span className="mono muted">Describe a company. Matching runs in your browser by fixed rules.</span></div>
-      <p className="ov-new" role="note"><b className="mono">Updated build .10</b> Pick a company on the left, and the new Claude overview and expandable Key grants appear at the top of the results.</p>
       <div className={"screen" + (research ? " has-research" : "")}>
         <aside className="screen-form noprint" aria-label="Company profile" style={{ gridArea: "form" }}>
           {status?.live && <>
@@ -156,16 +151,12 @@ export default function Screen() {
               <div className="field"><label htmlFor="bd">Budget (EUR)</label><input id="bd" type="number" inputMode="numeric" min={0} value={project.budget ?? ""} onChange={(e) => setProject((p) => ({ ...p, budget: e.target.value ? Number(e.target.value) : undefined }))} /></div>
               <div className="field"><label htmlFor="st">Planned start</label><input id="st" type="date" value={project.start ?? ""} onChange={(e) => setProject((p) => ({ ...p, start: e.target.value || undefined }))} /></div></div>
             <div className="field"><label htmlFor="os">Already ordered or started?</label><select id="os" value={project.started} onChange={(e) => setProject((p) => ({ ...p, started: e.target.value as Project["started"] }))}><option value="unknown">Not known</option><option value="no">Nothing ordered yet</option><option value="yes">Already ordered or started</option></select><span className="hint">Many programmes must be applied for before work starts.</span></div></fieldset>
-          {status?.live && <><button className="btn alt" disabled={busy !== "" || !brief.matches.length} onClick={runProse}>{busy === "prose" ? "Curating" : "Curated AI brief"}</button><p className="faint" style={{ fontSize: 13.5, marginTop: 10 }}>Optional. Claude writes the short explanations for each match. Rates, caps and sources stay copied from the data, and any generated number not in the data, or any claim of eligibility, is discarded.</p></>}
+          {status?.live && <><button className="btn alt" disabled={busy !== "" || !brief.matches.length} onClick={runProse}>{busy === "prose" ? "Curating" : "Curated AI brief"}</button><p className="faint" style={{ fontSize: 13.5, marginTop: 10 }}>Optional. AI writes the short explanations for each match. Rates, caps and sources stay copied from the data, and any generated number not in the data, or any claim of eligibility, is discarded.</p></>}
           {ready && <p className="faint" style={{ fontSize: 14, marginTop: 18 }}>Questions about this company? <button type="button" className="linkbtn" onClick={() => { try { sessionStorage.setItem("gf-chat-start", companyToText(profile, project)); } catch { /* ignore */ } router.push("/assistant"); }}>Ask the grantbot about it</button>.</p>}
           <p className="faint" style={{ fontSize: 14, marginTop: 18 }}>Have a list of companies? <Link href="/screen/bulk">Screen a whole list at once</Link>.</p>
         </aside>
         {research && <div style={{ gridArea: "research", minWidth: 0 }}><ResearchPanel state={research} /></div>}
-        {!ready ? <div className="empty-state" style={{ gridArea: "plate" }}><h2>Choose a company</h2><p>Pick one of the real companies on the left, or describe your own: select a country, then add its size, sectors and what it does. Its matches light up here.</p></div> : <>
-        <div className="plate" style={{ gridArea: "plate", padding: "26px 26px 20px" }}>
-            <DotField lit={lit} rings={rings} onPick={onPick} label={`${n.lit} schemes lit for this company, ${n.ring} relevant but not open`} />
-            <div className="legend mono"><span><i />{n.lit} lit</span><span><i className="rg" />{n.ring} relevant, not open</span><span><i className="cold" />{SCHEMES.length - n.lit - n.ring} cold</span><span style={{ marginLeft: "auto" }}>Hover, or use arrow keys</span></div>
-        </div>
+        {!ready ? <div className="empty-state" style={{ gridArea: "results" }}><h2>Choose a company</h2><p>Pick one of the real companies on the left, or describe your own: select a country, then add its size, sectors and what it does. Its matches appear here.</p></div> : <>
         <div style={{ gridArea: "results", minWidth: 0 }}>
           <Overview profile={profile} brief={brief} checks={checks} live={!!status?.live} code={code} autoKey={aiKey}
             onOpen={(id) => { setPicked(BY_ID[id]); window.setTimeout(() => document.querySelector("section.dossier")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60); }}
@@ -173,7 +164,7 @@ export default function Screen() {
           {picked && <section className="dossier" style={{ borderTopStyle: "solid" }}><div className="toolbar" style={{ marginBottom: 16 }}><h3>{picked.name}</h3><button className="btn alt" onClick={() => setPicked(null)}>Close</button></div><p className="note">Not among the matches for this company: it did not pass the filters or the theme check. Terms below are for reference.</p><SchemeDetail s={picked} /></section>}
           <div className="tabbar noprint"><Tabs tabs={tabs} active={tab} onChange={setTab} label="Screening results" />{["aid", "timeline", "whatif"].includes(tab) && <button type="button" className="btn" onClick={() => { setTab("report"); setPrintNext(true); }}>Client brief (PDF)</button>}</div>
           {tab === "matches" && <div role="tabpanel" id="panel-matches" aria-labelledby="tab-matches">
-            {prose && <div className="note noprint">{Object.keys(prose.map).length ? <>Curated AI brief: {Object.keys(prose.map).length} explanation(s) below were written by Claude and checked against the data{prose.tokens ? ` (${prose.tokens} tokens)` : ""}.</> : <>Claude was called{prose.tokens ? ` (${prose.tokens} tokens)` : ""}, but nothing it wrote could be used, so the standard explanations are shown.</>} {prose.notes.length > 0 && <details style={{ marginTop: 8 }}><summary>What was left out</summary><ul>{prose.notes.map((x) => <li key={x}>{x}</li>)}</ul></details>}</div>}
+            {prose && <div className="note noprint">{Object.keys(prose.map).length ? <>Curated AI brief: {Object.keys(prose.map).length} explanation(s) below were written by AI and checked against the data{prose.tokens ? ` (${prose.tokens} tokens)` : ""}.</> : <>AI was called{prose.tokens ? ` (${prose.tokens} tokens)` : ""}, but nothing it wrote could be used, so the standard explanations are shown.</>} {prose.notes.length > 0 && <details style={{ marginTop: 8 }}><summary>What was left out</summary><ul>{prose.notes.map((x) => <li key={x}>{x}</li>)}</ul></details>}</div>}
             <BriefView brief={brief} excluded={result.excluded} checks={checks} canEstimate={hasCalc} onEstimate={estimateFor} onPrint={() => { setTab("report"); setPrintNext(true); }} /></div>}
           {tab === "aid" && <div role="tabpanel" id="panel-aid" aria-labelledby="tab-aid"><AidPanel calcs={calcIds} rows={BY_ID} vals={vals} outs={outs} onChange={(id, k, v) => setCalcEdits((p) => ({ ...p, [id]: { ...(p[id] ?? {}), [k]: v } }))} plan={plan} by={BY_ID} missing={missing} /></div>}
           {tab === "timeline" && <div role="tabpanel" id="panel-timeline" aria-labelledby="tab-timeline"><TimelinePanel ids={ids} by={BY_ID} project={project} asOf={ASOF} company={f.name} /></div>}

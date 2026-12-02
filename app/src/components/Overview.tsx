@@ -44,7 +44,7 @@ function Card({ m, i, open, onToggle, checks, note, now, onOpen, onAsk }: { m: B
     </li>
   );
 }
-/** A company overview and the key grants as expandable cards. The overview is instant and rule-based, and Claude's version replaces it when it arrives (after a research, or on request). */
+/** A company overview and the key grants as expandable cards. The overview is instant and rule-based, and the AI's version replaces it when it arrives (after a research, or on request). */
 export default function Overview({ profile, brief, checks, live, code, autoKey, onOpen, onAsk }: { profile: Profile; brief: Brief; checks: Record<string, Check[]>; live: boolean; code: string; autoKey: number; onOpen: (id: string) => void; onAsk: (id: string) => void }) {
   const top = brief.matches.slice(0, 6); const [now] = useState(() => Date.now()); const [open, setOpen] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [ai, setAi] = useState<{ key: string; overview: Partial<Ov>; grants: Record<string, GrantNote>; notes: string[] } | null>(null);
@@ -64,14 +64,14 @@ export default function Overview({ profile, brief, checks, live, code, autoKey, 
   return (
     <section className="ov noprint" aria-labelledby="ov-h">
       <div className="ov-hero">
-        <div className="ov-top"><span className="ov-badge mono"><i className="ov-spark" aria-hidden="true" />{fromAi ? "Written by Claude" : "Quick summary"}</span>{stale && <span className="ov-stale mono">Profile changed since this was written</span>}</div>
+        <div className="ov-top"><span className="ov-badge mono"><i className="ov-spark" aria-hidden="true" />{fromAi ? "Written by AI" : "Quick summary"}</span>{stale && <span className="ov-stale mono">Profile changed since this was written</span>}</div>
         <h2 id="ov-h">{o.headline}</h2>
-        {busy ? <div className="ov-skel" role="status" aria-label="Claude is writing"><i /><i /><i /></div> : <p className="ov-sum">{o.summary}</p>}
+        {busy ? <div className="ov-skel" role="status" aria-label="AI is writing"><i /><i /><i /></div> : <p className="ov-sum">{o.summary}</p>}
         <p className="ov-tags">{chips.map((c) => <span key={c} className="ov-tag mono">{c}</span>)}</p>
         <div className="ov-cols"><div><h3>Looks promising</h3><ul>{(o.strengths.length ? o.strengths : ["Nothing specific given yet"]).map((x) => <li key={x}>{x}</li>)}</ul></div><div><h3>To confirm</h3><ul>{o.watchouts.map((x) => <li key={x}>{x}</li>)}</ul></div></div>
         <p className="ov-next"><b className="mono">Next step</b>{o.next_step}</p>
         <div className="ov-acts">
-          {live ? <button type="button" className="ov-btn" disabled={busy || !top.length} onClick={() => void write()}>{busy ? "Claude is writing…" : !ai ? "Write the overview with Claude" : stale ? "Rewrite for the changed profile" : "Rewrite"}</button> : <span className="ov-hint">Add a Claude key to have Claude write this overview and an angle for each grant.</span>}
+          {live ? <button type="button" className="ov-btn" disabled={busy || !top.length} onClick={() => void write()}>{busy ? "AI is writing…" : !ai ? "Write the overview with AI" : stale ? "Rewrite for the changed profile" : "Rewrite"}</button> : <span className="ov-hint">Add an AI key to have AI write this overview and an angle for each grant.</span>}
           {ai && ai.notes.length > 0 && <details className="ov-notes"><summary>Checks ({ai.notes.length})</summary><ul>{ai.notes.map((n) => <li key={n}>{n}</li>)}</ul></details>}
         </div>
         <div aria-live="polite">{err && <p className="ov-err" role="alert">{err} The quick summary stays.</p>}</div>

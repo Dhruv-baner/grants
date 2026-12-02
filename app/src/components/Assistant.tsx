@@ -70,7 +70,7 @@ function Bot({ m, last, onAsk, onFb, onCopy, copied }: { m: Msg; last: boolean; 
       <div className="avatar" aria-hidden="true"><i /></div>
       <div className="body">
         {ai?.state === "loading" && <p className="b-text thinking" aria-busy="true">Checking the record<span className="dots" aria-hidden="true"><b>.</b><b>.</b><b>.</b></span></p>}
-        {ai?.state === "done" && <div className="ai-box"><p className="b-text" style={{ margin: 0 }}>{ai.text}</p><p className="b-foot" style={{ marginTop: 8 }}>Written by Claude from the programme's record, with numbers checked against the data.</p></div>}
+        {ai?.state === "done" && <div className="ai-box"><p className="b-text" style={{ margin: 0 }}>{ai.text}</p><p className="b-foot" style={{ marginTop: 8 }}>Written by AI from the programme's record, with numbers checked against the data.</p></div>}
         {blocks.slice(0, shown).filter((b) => !(b.t === "text" && b.lead && ai?.state === "done")).map((b, k) => <div key={k} className={m.fresh ? "rev" : undefined}><View b={b} cites={cites} ask={onAsk} /></div>)}
         {done && cites.length > 0 && <section className="csrc" aria-label="Sources"><h4>Sources</h4><ol>{cites.map((c) => <li key={c.n}><a href={safeHref(c.url)} target="_blank" rel="noopener noreferrer" aria-label={`Source ${c.n}: ${c.label} (opens in a new tab)`}><span className="n">{c.n}</span><span className="t">{c.label}</span><span className="h">{c.host}</span></a></li>)}</ol></section>}
         {done && !m.pending && <div className="acts" role="group" aria-label="Answer actions">

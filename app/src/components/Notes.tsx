@@ -131,8 +131,8 @@ export default function Notes() {
     try {
       const res = await fetch("/api/notes", { method: "POST", headers: { "content-type": "application/json", ...(code ? { "x-access-code": code } : {}) }, body: JSON.stringify({ transcript: analysed, jottings: jot }) }); const d = await res.json().catch(() => ({}));
       if (!res.ok) { setEnhState("failed"); setEnhMsg(typeof d.error === "string" ? d.error : "Could not enhance the notes."); return; }
-      if (d.reason === "unreadable" || !d.note) { setEnhState("failed"); setEnhMsg(`Claude's reply could not be used (${d.why === "cut_off" ? "it was cut off" : "it was not in the expected format"}), so the instant notes stay. Try again.`); return; }
-      if (d.kept === 0) { setEnhState("failed"); setEnhMsg("Nothing Claude wrote could be verified against the transcript, so the instant notes stay."); return; }
+      if (d.reason === "unreadable" || !d.note) { setEnhState("failed"); setEnhMsg(`The AI's reply could not be used (${d.why === "cut_off" ? "it was cut off" : "it was not in the expected format"}), so the instant notes stay. Try again.`); return; }
+      if (d.kept === 0) { setEnhState("failed"); setEnhMsg("Nothing the AI wrote could be verified against the transcript, so the instant notes stay."); return; }
       setEnh({ note: d.note, kept: d.kept, dropped: d.dropped }); setEnhState("idle");
     } catch { setEnhState("failed"); setEnhMsg("Could not reach the server."); }
   }, [analysed, jot, code]);
@@ -202,14 +202,14 @@ export default function Notes() {
               <div className="nt-bar" role="toolbar" aria-label="Note actions">
                 <button type="button" className="nbtn" onClick={async () => { if (await copyText(mdOf())) flash("md"); }}>{copied === "md" ? "Copied" : "Copy"}</button>
                 <button type="button" className="nbtn" onClick={() => download(`${(title.trim() || "call-notes").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`, mdOf())}>Download</button>
-                {status?.live && <button type="button" className="nbtn" disabled={enhState === "busy" || !!enh} onClick={() => void enhance()}>{enhState === "busy" ? "Enhancing…" : "Enhance with Claude"}</button>}
+                {status?.live && <button type="button" className="nbtn" disabled={enhState === "busy" || !!enh} onClick={() => void enhance()}>{enhState === "busy" ? "Enhancing…" : "Enhance with AI"}</button>}
                 <button type="button" className="nbtn" aria-expanded={crmOpen} onClick={() => setCrmOpen((v) => !v)}>Extract CRM fields</button>
                 <button type="button" className="nbtn" aria-expanded={recapOpen} aria-controls="recap" onClick={() => setRecapOpen((v) => !v)}>Follow-up email</button>
                 <button type="button" className="nbtn pri" disabled={!profile} onClick={goScreen} title={profile ? "Open the Screen page with this company filled in" : "The call did not say where the company is based"}>Screen this company →</button>
               </div>
-              {status?.live && status.needsCode && !enh && <div className="field nt-code"><label htmlFor="ac">Access code (for Claude)</label><input id="ac" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></div>}
+              {status?.live && status.needsCode && !enh && <div className="field nt-code"><label htmlFor="ac">Access code (for AI)</label><input id="ac" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></div>}
               {enhMsg && <p className="nt-info" role="status">{enhMsg}</p>}
-              <p className="nt-tag mono">{enh ? <>Enhanced by Claude · {enh.kept} statements verified against the transcript{enh.dropped ? `, ${enh.dropped} dropped because their quotes were not in it` : ""} <button type="button" className="mini" onClick={() => setEnh(null)}>Back to instant notes</button></> : "Instant notes · every point links to what was said"}</p>
+              <p className="nt-tag mono">{enh ? <>Enhanced by AI · {enh.kept} statements verified against the transcript{enh.dropped ? `, ${enh.dropped} dropped because their quotes were not in it` : ""} <button type="button" className="mini" onClick={() => setEnh(null)}>Back to instant notes</button></> : "Instant notes · every point links to what was said"}</p>
 
               <article className="sec rev"><h3>Summary</h3><p className="sum">{shown.summary}</p></article>
               {shown.keyPoints.length > 0 && <article className="sec rev" style={{ animationDelay: "80ms" }}><h3>Key points</h3><ul className="kp">{shown.keyPoints.map((p, i) => <li key={i}><span>{p.text}</span><Quote q={p.quote} active={quote} onPick={(q) => setQuote(quote === q ? null : q)} /></li>)}</ul></article>}
